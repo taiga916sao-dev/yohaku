@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0b0b" />
+  <title>余白（YOHAKU）</title>
+  <style>
+    :root{
+      --bg:#0b0b0b;
+      --panel:#0f0f0f;
+      --text:#eaeaea;
+      --muted:#a7a7a7;
+      --faint:#6b6b6b;
+      --line:#1f1f1f;
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", Segoe UI, Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .wrap{
+      min-height:100%;
+      display:flex;
+      align-items:stretch;
+      justify-content:center;
+      padding: 24px 14px;
+    }
+    .app{
+      width:min(520px, 100%);
+      display:flex;
+      flex-direction:column;
+      gap: 16px;
+    }
+
+    /* Top row */
+    .top{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 12px;
+      padding: 10px 2px;
+    }
+    .date{
+      display:flex;
+      align-items:baseline;
+      gap: 10px;
+      flex-wrap:wrap;
+    }
+    .date .label{
+      font-size: 12px;
+      letter-spacing: .08em;
+      color: var(--faint);
+      text-transform: uppercase;
+    }
+    .date .value{
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+
+    .actions{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+    }
+    .hintBtn{
+      border:1px solid var(--line);
+      background:transparent;
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: .06em;
+      cursor:pointer;
+      user-select:none;
+    }
+    .hintBtn:hover{ color: var(--text); border-color:#2a2a2a; }
+    .hintBtn:active{ transform: translateY(1px); }
+
+    /* Date picker (hidden native input) */
+    .datePickWrap{
+      position:relative;
+    }
+    .datePickBtn{
+      border:1px solid var(--line);
+      background:transparent;
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      letter-spacing: .06em;
+      cursor:pointer;
+      user-select:none;
+    }
+    .datePickBtn:hover{ color: var(--text); border-color:#2a2a2a; }
+    .dateInput{
+      position:absolute;
+      inset:0;
+      opacity:0;
+      width:100%;
+      height:100%;
+      cursor:pointer;
+    }
+
+    /* Editor */
+    .editor{
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      box-shadow: var(--shadow);
+    }
+    textarea{
+      width:100%;
+      min-height: 56vh;
+      resize: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1.7;
+      letter-spacing: .01em;
+      padding: 0;
+      margin: 0;
+    }
+    textarea::placeholder{
+      color: transparent; /* keep true blank */
+    }
+
+    /* Subtle footer */
+    .foot{
+      padding: 2px 4px 10px 4px;
+      color: var(--faint);
+      font-size: 12px;
+      line-height:1.6;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .status{
+      color: var(--faint);
+    }
+
+    /* Modal */
+    .overlay{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(10px);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 18px;
+      z-index: 10;
+    }
+    .overlay.open{ display:flex; }
+
+    .modal{
+      width: min(520px, 100%);
+      border: 1px solid var(--line);
+      background: rgba(12,12,12,.92);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      padding: 18px 16px;
+    }
+
+    .modalTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .modalTitle{
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: var(--faint);
+      text-transform: uppercase;
+    }
+    .closeBtn{
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor:pointer;
+    }
+    .closeBtn:hover{ color: var(--text); border-color:#2a2a2a; }
+
+    .hintLines{
+      display:flex;
+      flex-direction:column;
+      gap: 14px;
+      padding: 8px 4px 6px 4px;
+    }
+    .hintMain{
+      font-size: 20px;
+      line-height: 1.6;
+      letter-spacing: .01em;
+      font-weight: 650;
+    }
+    .hintSub{
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+    .hintLink{
+      display:inline-block;
+      font-size: 14px;
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(255,255,255,.25);
+      padding-bottom: 3px;
+      width: fit-content;
+      cursor:pointer;
+    }
+    .hintLink:hover{ border-bottom-color: rgba(255,255,255,.6); }
+
+    /* Questions view inside modal */
+    .qWrap{
+      display:none;
+      flex-direction:column;
+      gap: 12px;
+      padding: 6px 4px 10px 4px;
+    }
+    .qWrap.open{ display:flex; }
+
+    .qList{
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+      margin:0;
+      padding:0;
+      list-style:none;
+    }
+    .qItem{
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.03);
+      border-radius: 14px;
+      padding: 12px 12px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .qItem:hover{ border-color:#2a2a2a; }
+    .qItem small{
+      display:block;
+      color: var(--faint);
+      letter-spacing: .08em;
+      font-size: 11px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .qItem div{
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--text);
+    }
+
+    .qActive{
+      border: 1px solid #2b2b2b;
+      background: rgba(255,255,255,.05);
+      border-radius: 14px;
+      padding: 14px 12px;
+    }
+    .qActive small{
+      display:block;
+      color: var(--faint);
+      letter-spacing: .08em;
+      font-size: 11px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .qActive .qText{
+      font-size: 18px;
+      line-height: 1.7;
+      font-weight: 600;
+    }
+    .qHelp{
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .backRow{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      margin-top: 4px;
+    }
+    .backBtn{
+      border:1px solid var(--line);
+      background:transparent;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor:pointer;
+    }
+    .backBtn:hover{ color: var(--text); border-color:#2a2a2a; }
+
+    @media (max-width: 420px){
+      textarea{ font-size: 17px; min-height: 54vh; }
+      .hintMain{ font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="app" role="application" aria-label="余白（YOHAKU）">
+      <div class="top">
+        <div class="date" aria-label="日付">
+          <div class="label">DATE</div>
+          <div class="value" id="dateLabel"></div>
+        </div>
+        <div class="actions">
+          <div class="datePickWrap" title="日付を選ぶ">
+            <button class="datePickBtn" type="button">日付</button>
+            <input class="dateInput" id="dateInput" type="date" aria-label="日付を選択" />
+          </div>
+          <button class="hintBtn" id="openHint" type="button" aria-haspopup="dialog">ヒント</button>
+        </div>
+      </div>
+
+      <div class="editor" aria-label="入力エリア">
+        <textarea id="note" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder=""></textarea>
+      </div>
+
+      <div class="foot" aria-label="ステータス">
+        <div class="status" id="status"> </div>
+        <div class="status" id="meta"> </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hint / Questions Modal -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modalTop">
+        <div class="modalTitle" id="modalTitle">HINT</div>
+        <button class="closeBtn" id="closeModal" type="button">閉じる</button>
+      </div>
+
+      <!-- Hint view -->
+      <div class="hintLines" id="hintView">
+        <div class="hintMain">今日は、ここに置いていけばいい。</div>
+        <div class="hintSub">今は書かなくても大丈夫。</div>
+        <a class="hintLink" id="openQuestions" role="button" tabindex="0">ひとつだけ聞いていい？</a>
+      </div>
+
+      <!-- Questions view -->
+      <div class="qWrap" id="qView" aria-label="問い">
+        <div class="qActive" id="qActive" style="display:none;">
+          <small id="qActiveTag">QUESTION</small>
+          <div class="qText" id="qActiveText"></div>
+          <div class="qHelp">そのまま閉じてもいい。書きたくなったら、ホームの空白に置いていく。</div>
+          <div class="backRow">
+            <button class="backBtn" id="backToList" type="button">一覧へ戻る</button>
+          </div>
+        </div>
+
+        <ul class="qList" id="qList" aria-label="7つの問い"></ul>
+
+        <div class="backRow">
+          <button class="backBtn" id="backToHint" type="button">ヒントへ戻る</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // --- Copy fixed texts / questions ---
+    const QUESTIONS = [
+      { day: 1, text: "今日、ここに置いていきたいことは何？" },
+      { day: 2, text: "今日の出来事で、まだ頭に残っているものは？" },
+      { day: 3, text: "今日、体が覚えていることは何？" },
+      { day: 4, text: "今日、飲み込んだ言葉はあった？" },
+      { day: 5, text: "今日の自分を、少し離れたところから見ると何が見える？" },
+      { day: 6, text: "明日に持っていかなくていいものは何？" },
+      { day: 7, text: "今の自分に、ひと言だけかけるなら？" },
+    ];
+
+    // --- Storage helpers ---
+    const STORAGE_KEY = "yohaku_notes_v1";
+    function loadAll() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+    function saveAll(obj) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    }
+    function getISODate(d) {
+      // local date YYYY-MM-DD
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+    function formatJP(iso) {
+      // iso: YYYY-MM-DD
+      const [y, m, d] = iso.split("-").map(Number);
+      return `${y}/${String(m).padStart(2,"0")}/${String(d).padStart(2,"0")}`;
+    }
+
+    // --- Elements ---
+    const dateLabel = document.getElementById("dateLabel");
+    const dateInput = document.getElementById("dateInput");
+    const note = document.getElementById("note");
+    const statusEl = document.getElementById("status");
+    const metaEl = document.getElementById("meta");
+
+    const overlay = document.getElementById("overlay");
+    const openHint = document.getElementById("openHint");
+    const closeModal = document.getElementById("closeModal");
+    const openQuestions = document.getElementById("openQuestions");
+
+    const hintView = document.getElementById("hintView");
+    const qView = document.getElementById("qView");
+    const qList = document.getElementById("qList");
+    const qActive = document.getElementById("qActive");
+    const qActiveText = document.getElementById("qActiveText");
+    const backToHint = document.getElementById("backToHint");
+    const backToList = document.getElementById("backToList");
+
+    // --- State ---
+    let currentISO = getISODate(new Date());
+    let saveTimer = null;
+    let dirty = false;
+
+    function setStatus(text) {
+      statusEl.textContent = text;
+    }
+
+    function setMeta(text) {
+      metaEl.textContent = text;
+    }
+
+    function openOverlay() {
+      overlay.classList.add("open");
+      // show hint view by default
+      showHintView();
+      // trap focus lightly
+      closeModal.focus();
+    }
+
+    function closeOverlay() {
+      overlay.classList.remove("open");
+      // return focus
+      openHint.focus();
+    }
+
+    function showHintView() {
+      hintView.style.display = "flex";
+      qView.classList.remove("open");
+      qView.style.display = "none";
+      qActive.style.display = "none";
+      qActiveText.textContent = "";
+    }
+
+    function showQuestionsList() {
+      hintView.style.display = "none";
+      qView.style.display = "flex";
+      qView.classList.add("open");
+      qActive.style.display = "none";
+      qActiveText.textContent = "";
+      // focus first item if exists
+      const first = qList.querySelector(".qItem");
+      if (first) first.focus?.();
+    }
+
+    function showActiveQuestion(q) {
+      qActive.style.display = "block";
+      qActiveText.textContent = q.text;
+      // scroll into view in case on small screens
+      qActive.scrollIntoView({ block: "nearest" });
+    }
+
+    function buildQuestionList() {
+      qList.innerHTML = "";
+      for (const q of QUESTIONS) {
+        const li = document.createElement("li");
+        li.className = "qItem";
+        li.tabIndex = 0;
+
+        const tag = document.createElement("small");
+        tag.textContent = `DAY ${q.day}`;
+
+        const txt = document.createElement("div");
+        txt.textContent = q.text;
+
+        li.appendChild(tag);
+        li.appendChild(txt);
+
+        li.addEventListener("click", () => showActiveQuestion(q));
+        li.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            showActiveQuestion(q);
+          }
+        });
+
+        qList.appendChild(li);
+      }
+    }
+
+    function loadForDate(iso) {
+      const all = loadAll();
+      const entry = all[iso];
+      note.value = entry?.text ?? "";
+      dirty = false;
+      setStatus(" ");
+      setMeta(" ");
+      dateLabel.textContent = formatJP(iso);
+      dateInput.value = iso;
+      // show subtle meta if there is text
+      if ((note.value || "").trim().length > 0) {
+        setMeta("保存されています");
+      } else {
+        setMeta(" ");
+      }
+    }
+
+    function saveNow() {
+      if (!dirty) return;
+      const all = loadAll();
+      all[currentISO] = { text: note.value ?? "", updatedAt: Date.now() };
+      saveAll(all);
+      dirty = false;
+      setStatus(" ");
+      setMeta(((note.value || "").trim().length > 0) ? "保存されています" : " ");
+    }
+
+    function scheduleSave() {
+      dirty = true;
+      setStatus(" ");
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => saveNow(), 450);
+    }
+
+    // --- Events ---
+    openHint.addEventListener("click", openOverlay);
+    closeModal.addEventListener("click", closeOverlay);
+
+    overlay.addEventListener("click", (e) => {
+      // close if click outside modal box
+      if (e.target === overlay) closeOverlay();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && overlay.classList.contains("open")) {
+        e.preventDefault();
+        closeOverlay();
+      }
+    });
+
+    openQuestions.addEventListener("click", showQuestionsList);
+    openQuestions.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        showQuestionsList();
+      }
+    });
+
+    backToHint.addEventListener("click", showHintView);
+    backToList.addEventListener("click", () => {
+      qActive.style.display = "none";
+      qActiveText.textContent = "";
+    });
+
+    dateInput.addEventListener("change", () => {
+      // save current before switching
+      saveNow();
+      const iso = dateInput.value;
+      if (!iso) return;
+      currentISO = iso;
+      loadForDate(currentISO);
+    });
+
+    note.addEventListener("input", () => {
+      scheduleSave();
+      setMeta(" ");
+    });
+
+    window.addEventListener("beforeunload", () => {
+      saveNow();
+    });
+
+    // --- Init ---
+    buildQuestionList();
+    loadForDate(currentISO);
+
+    // Keep the "quiet" feel: no nags, no streaks, no prompts.
+    // That is intentional.
+  </script>
+</body>
+</html>
